@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+httpx
+pydantic-settings
+python-dotenv
+playwright==1.44.0
+playwright-stealth==1.0.6
