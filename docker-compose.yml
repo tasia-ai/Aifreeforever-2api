@@ -21,7 +21,7 @@ services:
     env_file:
       - .env
     volumes:
-      # 将本地的 browser_data 目录挂载到容器中，实现持久化
+      # Mount the local browser_data directory for persistent storage
       - ./browser_data:/app/browser_data
     networks:
       - aifreeforever-net

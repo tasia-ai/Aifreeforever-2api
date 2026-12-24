@@ -10,11 +10,11 @@ class Settings(BaseSettings):
 
     APP_NAME: str = "aifreeforever-2api"
     APP_VERSION: str = "3.0.0"
-    DESCRIPTION: str = "一个将 chat.aifreeforever.com 转换为兼容 OpenAI 格式 API 的高性能代理 (v3.0 - 普罗米修斯版)。"
+    DESCRIPTION: str = "A proxy for chat.aifreeforever.com with an OpenAI-compatible API (v3.0 - Prometheus Edition)."
 
     API_MASTER_KEY: Optional[str] = None
     
-    # [战术升级 v3.0] 控制无头浏览器实例的数量
+    # [Update v3.0] Requested browser count (currently unused)
     BROWSER_INSTANCES: int = 5
 
     API_REQUEST_TIMEOUT: int = 180

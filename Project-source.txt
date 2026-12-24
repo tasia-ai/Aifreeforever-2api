@@ -1,4 +1,4 @@
-项目 'aifreeforever-2api' 的结构树:
+Project 'aifreeforever-2api' directory tree:
 📂 aifreeforever-2api/
     📄 .dockerignore
     📄 .env
@@ -22,53 +22,53 @@
             📄 sse_utils.py
 ================================================================================
 
---- 文件路径: .dockerignore ---
+--- File path: .dockerignore ---
 
 browser_data
 
 
---- 文件路径: .env ---
+--- File path: .env ---
 
-# [自动填充] aifreeforever-2api 生产环境配置
+# [Generated] aifreeforever-2api production configuration
 API_MASTER_KEY=1
 NGINX_PORT=8088
 BROWSER_INSTANCES=1
 
 
---- 文件路径: .env.example ---
+--- File path: .env.example ---
 
 # ====================================================================
-# aifreeforever-2api 配置文件模板 (v3.0 - 普罗米修斯版)
+# aifreeforever-2api configuration template (v3.0 - Prometheus Edition)
 # ====================================================================
 #
-# 请将此文件重命名为 ".env" 并按需修改。
+# Copy this file to ".env" and edit it as needed.
 #
 
-# --- 核心安全配置 (必须修改) ---
-# 用于保护您 API 服务的访问密钥。请务必修改为一个复杂的、随机的字符串。
+# --- Security settings (required) ---
+# Protect your API with a long, random access key. The value 1 disables authentication.
 API_MASTER_KEY=change-me-to-a-secure-key
 
-# --- 部署配置 (可选) ---
-# Nginx 对外暴露的端口
+# --- Deployment settings (optional) ---
+# Nginx published port
 NGINX_PORT=8088
 
-# --- 性能与并发配置 ---
-# 定义要启动的无头浏览器实例数量。
-# 每个实例都会独立获取会话，更多的实例可以支持更高的并发请求。
-# 注意：每个实例都会消耗一定的 CPU 和内存资源。
+# --- Performance and concurrency ---
+# Requested headless browser count (reserved for future use).
+# Separate sessions could increase concurrency. This version uses one browser.
+# Each instance consumes CPU and memory.
 BROWSER_INSTANCES=5
 
 
---- 文件路径: Dockerfile ---
+--- File path: Dockerfile ---
 
-# 使用官方的 Playwright Python 镜像
+# Use the official Playwright Python image
 FROM mcr.microsoft.com/playwright/python:v1.44.0-jammy
 
-# 设置工作目录
+# Set the working directory
 WORKDIR /app
 
-# ==================== 终极武器：安装 Google Chrome ====================
-# 安装必要的依赖，并添加 Google 的官方 GPG 密钥
+# ==================== Install Google Chrome ====================
+# Install prerequisites and import Google’s official GPG key
 RUN apt-get update && apt-get install -y \
     wget \
     gnupg \
@@ -76,35 +76,35 @@ RUN apt-get update && apt-get install -y \
     && wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/google-chrome-keyring.gpg \
     && echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome-keyring.gpg] http://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list
 
-# 更新 apt 列表并安装稳定版的 Google Chrome
+# Refresh the apt package list and install stable Google Chrome
 RUN apt-get update && apt-get install -y \
     google-chrome-stable \
     --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 # =====================================================================
 
-# 创建并设置持久化数据目录的权限
+# Create the persistent data directory and set permissions
 RUN mkdir -p /app/browser_data && chown -R pwuser:pwuser /app/browser_data
 
-# 复制依赖文件并安装
+# Copy and install dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
-# 复制所有项目文件到工作目录
+# Copy project files to the working directory
 COPY . .
 
-# 切换到非 root 用户
+# Switch to a non-root user
 USER pwuser
 
-# 暴露端口
+# Expose the application port
 EXPOSE 8000
 
-# 启动应用
+# Start the application
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 
---- 文件路径: docker-compose.yml ---
+--- File path: docker-compose.yml ---
 
 services:
   nginx:
@@ -129,7 +129,7 @@ services:
     env_file:
       - .env
     volumes:
-      # 将本地的 browser_data 目录挂载到容器中，实现持久化
+      # Mount the local browser_data directory for persistent storage
       - ./browser_data:/app/browser_data
     networks:
       - aifreeforever-net
@@ -139,7 +139,7 @@ networks:
     driver: bridge
 
 
---- 文件路径: main.py ---
+--- File path: main.py ---
 
 import logging
 from contextlib import asynccontextmanager
@@ -151,45 +151,45 @@ from app.core.config import settings
 from app.providers.aifreeforever_provider import AIFreeForeverProvider
 from app.services.browser_manager import BrowserManager
 
-# --- 日志配置 ---
+# --- Logging configuration ---
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
-# --- 全局实例 ---
+# --- Global instances ---
 browser_manager: BrowserManager
 provider: AIFreeForeverProvider
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
-    FastAPI 应用的生命周期管理器。
+    FastAPI application lifecycle manager.
     """
     global browser_manager, provider
     
-    logger.info(f"应用启动中... {settings.APP_NAME} v{settings.APP_VERSION}")
+    logger.info(f"Starting... {settings.APP_NAME} v{settings.APP_VERSION}")
     
-    # 初始化浏览器管理器
+    # Initialize the browser manager
     browser_manager = BrowserManager(
         user_data_dir="/app/browser_data",
         target_url=settings.TARGET_URL
     )
-    logger.info("正在初始化持久化浏览器实例，请稍候...")
+    logger.info("Initializing the persistent browser, please wait...")
     await browser_manager.initialize()
-    logger.info("浏览器实例初始化完毕，已准备就绪。")
+    logger.info("Browser ready.")
 
-    # 初始化 Provider
+    # Initialize Provider
     provider = AIFreeForeverProvider(browser_manager)
     
-    logger.info(f"服务已准备就绪，将在 http://localhost:{settings.NGINX_PORT} 上可用")
+    logger.info(f"Service ready at http://localhost:{settings.NGINX_PORT}.")
     
     yield
     
-    # 应用关闭时执行清理
-    logger.info("应用关闭中，正在关闭浏览器实例...")
+    # Clean up on shutdown
+    logger.info("Shutting down the application and closing the browser...")
     await browser_manager.shutdown()
-    logger.info("浏览器实例已关闭。")
+    logger.info("Browser closed.")
 
-# --- FastAPI 应用定义 ---
+# --- FastAPI application definition ---
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
@@ -198,37 +198,37 @@ app = FastAPI(
 )
 
 async def verify_api_key(authorization: str = Header(None)):
-    """依赖项：验证 API Key"""
+    """Dependency to verify the API Key"""
     if settings.API_MASTER_KEY and settings.API_MASTER_KEY != "1":
         if not authorization or "bearer" not in authorization.lower():
-            raise HTTPException(status_code=401, detail="需要 Bearer Token 认证。")
+            raise HTTPException(status_code=401, detail="Requires Bearer Token authentication.")
         token = authorization.split(" ")[-1]
         if token != settings.API_MASTER_KEY:
-            raise HTTPException(status_code=403, detail="无效的 API Key。")
+            raise HTTPException(status_code=403, detail="Invalid API Key.")
 
-# --- API 路由 ---
+# --- API routes ---
 @app.post("/v1/chat/completions", dependencies=[Depends(verify_api_key)])
 async def chat_completions(request: Request) -> StreamingResponse:
-    """处理聊天补全请求"""
+    """Handle a chat completion request"""
     try:
         request_data = await request.json()
         return await provider.chat_completion(request_data)
     except Exception as e:
-        logger.error(f"处理聊天请求时发生顶层错误: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"内部服务器错误: {str(e)}")
+        logger.error(f"Unhandled chat request error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 @app.get("/v1/models", dependencies=[Depends(verify_api_key)], response_class=JSONResponse)
 async def list_models():
-    """获取可用模型列表"""
+    """List available models"""
     return await provider.get_models()
 
-@app.get("/", summary="根路径", include_in_schema=False)
+@app.get("/", summary="Root", include_in_schema=False)
 def root():
-    """根路径，提供服务状态信息"""
-    return {"message": f"欢迎来到 {settings.APP_NAME} v{settings.APP_VERSION}. 服务运行正常。"}
+    """Report service status"""
+    return {"message": f"Welcome to {settings.APP_NAME} v{settings.APP_VERSION}. Service is running."}
 
 
---- 文件路径: nginx.conf ---
+--- File path: nginx.conf ---
 
 worker_processes auto;
 
@@ -238,7 +238,7 @@ events {
 
 http {
     upstream aifreeforever_backend {
-        # 使用 ip_hash 确保来自同一客户端的请求被转发到同一个 worker
+        # Use ip_hash to route requests from the same client to the same worker
         ip_hash;
         server app:8000;
     }
@@ -254,7 +254,7 @@ http {
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $scheme;
             
-            # 流式传输优化 (已借鉴 iask-2api 的配置)
+            # Streaming settings (adapted from iask-2api configuration)
             proxy_buffering off;
             proxy_cache off;
             proxy_set_header Connection '';
@@ -267,7 +267,7 @@ http {
 }
 
 
---- 文件路径: requirements.txt ---
+--- File path: requirements.txt ---
 
 fastapi
 uvicorn[standard]
@@ -278,11 +278,11 @@ playwright==1.44.0
 playwright-stealth==1.0.6
 
 
---- 文件路径: app\core\__init__.py ---
+--- File path: app\core\__init__.py ---
 
 
 
---- 文件路径: app\core\config.py ---
+--- File path: app\core\config.py ---
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import List, Optional
@@ -296,11 +296,11 @@ class Settings(BaseSettings):
 
     APP_NAME: str = "aifreeforever-2api"
     APP_VERSION: str = "3.0.0"
-    DESCRIPTION: str = "一个将 chat.aifreeforever.com 转换为兼容 OpenAI 格式 API 的高性能代理 (v3.0 - 普罗米修斯版)。"
+    DESCRIPTION: str = "A proxy for chat.aifreeforever.com with an OpenAI-compatible API (v3.0 - Prometheus Edition)."
 
     API_MASTER_KEY: Optional[str] = None
     
-    # [战术升级 v3.0] 控制无头浏览器实例的数量
+    # [Update v3.0] Requested browser count (currently unused)
     BROWSER_INSTANCES: int = 5
 
     API_REQUEST_TIMEOUT: int = 180
@@ -319,11 +319,11 @@ class Settings(BaseSettings):
 settings = Settings()
 
 
---- 文件路径: app\providers\__init__.py ---
+--- File path: app\providers\__init__.py ---
 
 
 
---- 文件路径: app\providers\aifreeforever_provider.py ---
+--- File path: app\providers\aifreeforever_provider.py ---
 
 import json
 import time
@@ -344,17 +344,17 @@ from app.utils.sse_utils import create_sse_data, create_chat_completion_chunk, D
 logger = logging.getLogger(__name__)
 
 def generate_random_id(length=16):
-    """生成一个指定长度的随机字母数字ID。"""
+    """Generate a random alphanumeric ID of the specified length."""
     characters = string.ascii_letters + string.digits
     return ''.join(random.choice(characters) for _ in range(length))
 
 class AIFreeForeverProvider(BaseProvider):
     """
-    v12.2 "手术刀"方案 (语法修正版):
-    - 保持 Playwright 持久化上下文。
-    - 全面解析 SSE 数据流，正确提取聊天内容。
-    - 增强 JavaScript 流解析器的健壮性。
-    - [核心修改] 修正了传递给 page.evaluate 的 JS 代码的语法错误。
+    v12.2 "Scalpel" implementation (syntax fix):
+    - Keep the Playwright context persistent.
+    - Parse the SSE stream to extract chat content.
+    - Improve the JavaScript stream parser.
+    - [Key change] Fix the syntax of the JavaScript passed to page.evaluate.
     """
     def __init__(self, browser_manager: BrowserManager):
         self.browser_manager = browser_manager
@@ -363,7 +363,7 @@ class AIFreeForeverProvider(BaseProvider):
         self.models_url = f"{self.base_url}/api/models"
         self.models_cache = None
         self.models_last_updated = 0
-        logger.info("AIFreeForeverProvider (Playwright-Persistent) v12.2 初始化成功。")
+        logger.info("AIFreeForeverProvider (Playwright-Persistent) v12.2 initialized successfully.")
 
     async def chat_completion(self, request_data: Dict[str, Any]) -> StreamingResponse:
         
@@ -389,13 +389,13 @@ class AIFreeForeverProvider(BaseProvider):
                 payload = self._prepare_payload(request_data)
                 js_code = self._get_fetch_script(self.completions_url, payload)
 
-                # 异步执行 JS，不阻塞
+                # Run JS asynchronously without blocking
                 js_task = asyncio.create_task(page.evaluate(js_code))
                 js_task.add_done_callback(
                     lambda t: logger.error("JS evaluation task failed!", exc_info=t.exception()) if t.exception() else None
                 )
 
-                # 从队列中读取并解析数据
+                # Read and parse queued data
                 while True:
                     chunk_str = await data_queue.get()
                     if chunk_str is None:
@@ -409,7 +409,7 @@ class AIFreeForeverProvider(BaseProvider):
                                 chunk = create_chat_completion_chunk(request_id, model_id, delta_content)
                                 yield create_sse_data(chunk)
                     except json.JSONDecodeError:
-                        logger.warning(f"无法解析从JS流收到的数据块: {chunk_str}")
+                        logger.warning(f"Cannot parse a chunk from the JS stream: {chunk_str}")
                         continue
                 
                 final_chunk = create_chat_completion_chunk(request_id, model_id, "", "stop")
@@ -417,27 +417,27 @@ class AIFreeForeverProvider(BaseProvider):
                 yield DONE_CHUNK
 
             except Exception as e:
-                logger.error(f"处理流时发生错误: {e}", exc_info=True)
-                error_message = f"内部服务器错误: {str(e)}"
+                logger.error(f"Error processing the stream: {e}", exc_info=True)
+                error_message = f"Internal server error: {str(e)}"
                 error_chunk = create_chat_completion_chunk(request_id, model_id, error_message, "stop")
                 yield create_sse_data(error_chunk)
                 yield DONE_CHUNK
             finally:
                 if page:
                     try:
-                        # 使用 lambda 创建一个空函数来“清空”暴露的函数
+                        # Use lambdas to replace exposed functions with no-ops
                         await page.expose_function("onStreamChunk", lambda _: None)
                         await page.expose_function("onStreamEnd", lambda: None)
                     except Exception as e:
-                        logger.warning(f"移除暴露函数时出错: {e}")
+                        logger.warning(f"Failed to remove exposed functions: {e}")
                     self.browser_manager.release_page(page)
 
         return StreamingResponse(stream_generator(), media_type="text/event-stream")
 
     def _get_fetch_script(self, url: str, payload: Dict) -> str:
         """
-        [核心修改] 生成在浏览器上下文中执行的、用于流式 fetch 的 JavaScript 代码。
-        此版本移除了末尾多余的 ()，以修复 "Unexpected token '('" 语法错误。
+        [Key change] Generate browser code for a streaming fetch request in JavaScript.
+        Remove the redundant trailing () to fix the "Unexpected token '('" syntax error.
         """
         return f"""
         async () => {{
@@ -552,7 +552,7 @@ class AIFreeForeverProvider(BaseProvider):
             self.models_last_updated = time.time()
             return JSONResponse(content=formatted_data)
         except Exception as e:
-            logger.error(f"获取模型列表失败，将回退到默认列表: {e}")
+            logger.error(f"Cannot retrieve models, falling back to defaults: {e}")
             default_models = {
                 "object": "list",
                 "data": [
@@ -568,7 +568,7 @@ class AIFreeForeverProvider(BaseProvider):
                 self.browser_manager.release_page(page)
 
 
---- 文件路径: app\providers\base_provider.py ---
+--- File path: app\providers\base_provider.py ---
 
 from abc import ABC, abstractmethod
 from typing import Dict, Any, Union
@@ -589,7 +589,7 @@ class BaseProvider(ABC):
         pass
 
 
---- 文件路径: app\services\browser_manager.py ---
+--- File path: app\services\browser_manager.py ---
 
 import asyncio
 import logging
@@ -605,8 +605,8 @@ logger = logging.getLogger(__name__)
 
 class BrowserManager:
     """
-    管理一个单一的、持久化的浏览器实例。
-    v33.0 "最终完美寻路版": 增加多路径搜索原生Chrome的能力，并保持最终的伪装和拦截逻辑。
+    Manage a single persistent browser instance.
+    v33.0 "Chrome discovery": Search multiple paths for Chrome while retaining the existing stealth and interception logic.
     """
     def __init__(self, user_data_dir: str, target_url: str):
         self.user_data_dir = user_data_dir
@@ -617,36 +617,36 @@ class BrowserManager:
         self.page: Page = None
         self._lock = asyncio.Lock()
         self.challenge_solved_event = asyncio.Event()
-        # 挑战缓存 - 禁用缓存
+        # Challenge cache - disabled
         self.challenge_cache = {}
         self.cache_file_path = os.path.join(user_data_dir, "vercel_challenge_cache.json")
-        # 不加载缓存，每次都是新的挑战
+        # Skip the cache and start each challenge from scratch
         # self._load_challenge_cache()
-        # 标记是否已经成功验证过
+        # Track successful verification
         self.is_verified = False
 
     def _load_challenge_cache(self):
-        """加载挑战缓存"""
+        """Load the challenge cache"""
         try:
             if os.path.exists(self.cache_file_path):
                 with open(self.cache_file_path, 'r') as f:
                     self.challenge_cache = json.load(f)
-                logger.info(f"已加载 {len(self.challenge_cache)} 条挑战缓存")
+                logger.info(f"Loaded {len(self.challenge_cache)} challenge cache entries")
         except Exception as e:
-            logger.error(f"加载挑战缓存失败: {e}")
+            logger.error(f"Failed to load the challenge cache: {e}")
             self.challenge_cache = {}
 
     def _save_challenge_cache(self):
-        """保存挑战缓存"""
+        """Save the challenge cache"""
         try:
             with open(self.cache_file_path, 'w') as f:
                 json.dump(self.challenge_cache, f)
         except Exception as e:
-            logger.error(f"保存挑战缓存失败: {e}")
+            logger.error(f"Failed to save the challenge cache: {e}")
 
     def _get_cache_key(self, request):
-        """生成缓存键"""
-        # 基于URL和关键请求头生成缓存键
+        """Generate a cache key"""
+        # Build the key from the URL and selected request headers
         key_data = {
             'url': request.url,
             'user_agent': request.headers.get('user-agent', ''),
@@ -657,50 +657,50 @@ class BrowserManager:
 
     async def _setup_network_logging(self):
         """
-        设置网络拦截。只监听挑战请求，不拦截，让浏览器自然处理。
+        Monitor challenge requests and let the browser handle them.
         """
         async def handle_route(route: Route):
             request = route.request
             
-            # 对于挑战资源文件，继续正常请求
+            # Allow challenge resources to load normally
             if "challenge.v2.min.js" in request.url or "challenge.v2.wasm" in request.url:
-                logger.info(f"### 获取挑战资源 [{request.url}] ###")
+                logger.info(f"### Fetching challenge resource [{request.url}] ###")
                 await route.continue_()
                 return
             
-            # 对于挑战请求，只监听不拦截
+            # Observe challenge requests without blocking them
             if "request-challenge" in request.url and request.method == 'POST':
-                logger.info(f"### 监听到挑战请求 [POST {request.url}] ###")
-                logger.info(f"请求包含解决方案: {'x-vercel-challenge-solution' in request.headers}")
+                logger.info(f"### Observed challenge request [POST {request.url}] ###")
+                logger.info(f"Request contains a solution: {'x-vercel-challenge-solution' in request.headers}")
                 
-                # 让请求自然进行，不拦截
+                # Allow the request to proceed
                 try:
-                    # 使用continue_让请求正常进行
+                    # Continue the request normally
                     await route.continue_()
                     
-                    # 等待一小段时间，然后检查是否成功
+                    # Wait briefly before checking the result
                     await asyncio.sleep(0.5)
                     
-                    # 如果请求包含解决方案，设置成功标志
+                    # Set the success flag if the request contains a solution
                     if 'x-vercel-challenge-solution' in request.headers:
-                        logger.info("★★★ 检测到挑战解决方案，预计即将成功！ ★★★")
-                        # 延迟设置事件，给浏览器时间处理
+                        logger.info("★★★ Challenge solution detected. Waiting for confirmation. ★★★")
+                        # Give the browser time to process the request
                         asyncio.create_task(self._delayed_challenge_success())
                 except Exception as e:
-                    logger.error(f"处理挑战请求时出错: {e}")
+                    logger.error(f"Error handling challenge request: {e}")
                     await route.continue_()
                 return
             
-            # 处理403响应，包含挑战token
+            # Handle 403 responses containing a challenge token
             if request.url == self.target_url and route.request.method == 'GET':
                 try:
                     response = await route.fetch()
                     if response.status == 403 and 'x-vercel-challenge-token' in response.headers:
-                        logger.info("### 检测到403挑战响应，等待挑战完成... ###")
+                        logger.info("### Detected a 403 challenge response, waiting for completion... ###")
                         challenge_token = response.headers.get('x-vercel-challenge-token')
-                        logger.info(f"挑战Token: {challenge_token}")
+                        logger.info(f"Challenge Token: {challenge_token}")
                         
-                        # 返回响应
+                        # Return the response
                         await route.fulfill(
                             status=response.status,
                             headers=response.headers,
@@ -708,28 +708,28 @@ class BrowserManager:
                         )
                         return
                 except Exception as e:
-                    logger.error(f"处理403响应时出错: {e}")
+                    logger.error(f"Error handling a 403 response: {e}")
             
-            # 其他请求正常继续
+            # Continue other requests normally
             await route.continue_()
 
         if self.page and not self.page.is_closed():
             await self.page.route("**/*", handle_route)
 
     async def _delayed_challenge_success(self):
-        """延迟设置挑战成功标志，给浏览器时间处理"""
-        await asyncio.sleep(2)  # 等待2秒让浏览器处理
+        """Delay the success flag while the browser processes the challenge"""
+        await asyncio.sleep(2)  # Wait 2 seconds for browser processing
         if not self.challenge_solved_event.is_set():
-            logger.info("★★★ 设置挑战成功标志！ ★★★")
+            logger.info("★★★ Setting the challenge success flag ★★★")
             self.challenge_solved_event.set()
-            self.is_verified = True  # 标记为已验证
+            self.is_verified = True  # Mark as verified
 
     async def initialize(self):
         self.playwright = await async_playwright().start()
 
-        # ==================== 终极寻路策略 ====================
+        # ==================== Locate Chrome ====================
         executable_path = None
-        # 检查多个可能的Chrome安装路径
+        # Check common Chrome installation paths
         chrome_paths = [
             "/usr/bin/google-chrome-stable",
             "/usr/bin/google-chrome",
@@ -738,11 +738,11 @@ class BrowserManager:
         for path in chrome_paths:
             if os.path.exists(path):
                 executable_path = path
-                logger.info(f"检测到系统中的 Google Chrome，将使用它启动: {executable_path}")
+                logger.info(f"Found system Google Chrome. Launching from: {executable_path}")
                 break
         
         if not executable_path:
-            logger.warning("未在标准路径检测到系统原生Chrome，将回退到Playwright自带的Chromium。")
+            logger.warning("Could not find system Chrome in standard locations. Falling back to the Chromium build bundled with Playwright.")
         # =======================================================
 
         user_agent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'
@@ -764,53 +764,53 @@ class BrowserManager:
             args=[
                 '--no-sandbox', '--disable-setuid-sandbox', '--disable-infobars',
                 '--disable-dev-shm-usage', '--disable-blink-features=AutomationControlled',
-                '--disable-extensions',  # 禁用扩展避免干扰
-                '--disable-plugins',  # 禁用插件
-                '--disable-images',  # 禁用图片加载
-                # '--disable-javascript',  # 不禁用JS，让挑战正常执行
+                '--disable-extensions',  # Disable extensions to prevent interference
+                '--disable-plugins',  # Disable plugins
+                '--disable-images',  # Disable image loading
+                # '--disable-javascript',  # Keep JS enabled for the challenge
             ],
             ignore_https_errors=True,
         )
         
         self.page = self.context.pages[0] if self.context.pages else await self.context.new_page()
         await stealth_async(self.page)
-        logger.info("'stealth' 补丁已应用。")
+        logger.info("'stealth' patch applied.")
         
         await self._setup_network_logging()
         await self.ensure_session_valid()
 
     async def ensure_session_valid(self):
-        # 如果已经验证过，直接返回
+        # Return immediately for a verified session
         if self.is_verified:
-            logger.info("会话已验证，跳过验证流程")
+            logger.info("Session already verified, skipping verification")
             return
             
         try:
-            logger.info(f"正在导航到 {self.target_url} 以检查会话有效性...")
+            logger.info(f"Opening {self.target_url} to check the session...")
             await self.page.goto(self.target_url, wait_until="domcontentloaded", timeout=30000)
             
-            # 检查页面状态
+            # Check the page state
             page_title = await self.page.title()
             page_content = await self.page.content()
             
-            # 如果页面正常（不是403或安全验证页面），则认为会话有效
+            # Check for a valid session in the absence of a 403 or security checkpoint
             if "Security Checkpoint" not in page_title and "403" not in page_content:
                 try:
                     await self.page.wait_for_selector('textarea[placeholder="Say something..."]', state="visible", timeout=5000)
-                    logger.info("会话有效，无需重新验证。")
+                    logger.info("Session valid. No further verification required.")
                     self.is_verified = True
                     return
                 except Exception:
-                    # 如果找不到输入框，可能页面还在加载
+                    # The input may still be loading
                     pass
             
-            # 如果遇到403或安全验证页面，执行验证流程
-            logger.warning("当前会话无效或已过期，开始执行\"真人轨迹\"验证流程...")
+            # Start verification on a 403 or security checkpoint
+            logger.warning("Session invalid or expired. Starting the \"user simulation\" verification process...")
             await self._perform_verification()
             
         except Exception as e:
-            logger.error(f"检查会话有效性时出错: {e}")
-            logger.warning("开始执行\"真人轨迹\"验证流程...")
+            logger.error(f"Error checking the session: {e}")
+            logger.warning("Starting the \"user simulation\" verification process...")
             await self._perform_verification()
 
     async def _perform_verification(self):
@@ -818,99 +818,99 @@ class BrowserManager:
         for attempt in range(max_retries):
             try:
                 self.challenge_solved_event.clear()
-                logger.info(f"--- 开始第 {attempt + 1}/{max_retries} 次验证尝试 ---")
+                logger.info(f"--- Starting verification attempt {attempt + 1}/{max_retries} ---")
                 
-                logger.info(f"第一步：访问主站 {self.main_site_url} 进行预热...")
+                logger.info(f"Step 1. Visit {self.main_site_url} to warm up the session...")
                 await self.page.goto(self.main_site_url, wait_until="domcontentloaded", timeout=30000)
                 await asyncio.sleep(random.uniform(2, 4))
 
-                logger.info(f"第二步：跳转到目标聊天页 {self.target_url} ...")
+                logger.info(f"Step 2. Open the chat page {self.target_url} ...")
                 await self.page.goto(self.target_url, wait_until="domcontentloaded", timeout=30000)
                 
-                # 等待页面加载完成
+                # Wait for the page to load
                 await asyncio.sleep(5)
                 
                 page_title = await self.page.title()
-                logger.info(f"已到达目标页面，当前标题: '{page_title}'.")
+                logger.info(f"Target page title: '{page_title}'.")
 
                 if "Security Checkpoint" in page_title or "403" in await self.page.content():
-                    logger.info("### 检测到安全验证页面，等待挑战自动完成... ###")
+                    logger.info("### Security checkpoint detected. Waiting for the challenge to complete... ###")
                     try:
-                        logger.info("等待挑战成功信号（最长60秒）...")
+                        logger.info("Waiting for the challenge success signal (up to 60 seconds)...")
                         await asyncio.wait_for(self.challenge_solved_event.wait(), timeout=60)
-                        logger.info("已收到挑战成功信号！等待浏览器自动跳转...")
+                        logger.info("Success signal received. Waiting for automatic navigation...")
                         
-                        # 不手动重新请求，等待浏览器自动跳转
-                        logger.info("等待浏览器自动刷新页面...")
+                        # Wait for automatic navigation without sending another request
+                        logger.info("Waiting for the browser to reload the page...")
                         
-                        # 等待页面标题变化
+                        # Wait for the page title to change
                         try:
                             await self.page.wait_for_function(
                                 """() => {
                                     return !document.title.includes('Security Checkpoint') && 
                                            !document.body.innerText.includes('403');
                                 }""",
-                                timeout=20000  # 等待20秒
+                                timeout=20000  # Wait 20 seconds
                             )
-                            logger.info("检测到页面已自动跳转！")
+                            logger.info("Automatic navigation detected")
                         except Exception:
-                            logger.warning("等待页面自动跳转超时")
-                            # 检查当前页面状态
+                            logger.warning("Timed out waiting for automatic navigation")
+                            # Check the current page state
                             page_title = await self.page.title()
                             page_content = await self.page.content()
                             if "Security Checkpoint" not in page_title and "403" not in page_content:
-                                logger.info("页面已成功跳转！")
+                                logger.info("Navigation succeeded")
                             else:
-                                logger.warning("页面可能仍在安全验证页面")
-                                # 最后尝试手动刷新
-                                logger.info("尝试手动刷新页面...")
+                                logger.warning("The security checkpoint may still be active")
+                                # Try a manual reload as a last resort
+                                logger.info("Reloading the page manually...")
                                 await self.page.reload(wait_until="domcontentloaded", timeout=30000)
                                 await asyncio.sleep(3)
                         
-                        # 最终检查
+                        # Final check
                         page_title = await self.page.title()
                         page_content = await self.page.content()
-                        logger.info(f"最终页面标题: '{page_title}'")
+                        logger.info(f"Final page title: '{page_title}'")
                         
                         if "Security Checkpoint" not in page_title and "403" not in page_content:
-                            logger.info("验证成功！")
-                            self.is_verified = True  # 标记为已验证
+                            logger.info("Verification succeeded")
+                            self.is_verified = True  # Mark as verified
                         else:
-                            logger.warning("验证可能未完全成功")
+                            logger.warning("Verification may be incomplete")
                     except asyncio.TimeoutError:
-                        logger.error("等待挑战超时")
+                        logger.error("Timed out waiting for the challenge")
                         raise Exception("Vercel Challenge Timeout")
                 else:
-                    # 如果没有遇到安全验证页面，直接标记为已验证
-                    logger.info("未遇到安全验证页面，会话有效")
+                    # Mark the session as verified if no checkpoint appears
+                    logger.info("No security checkpoint detected. Session valid")
                     self.is_verified = True
                 
-                logger.info("第三步：最终确认，等待聊天输入框加载...")
+                logger.info("Step 3. Wait for the chat input to appear...")
                 await self.page.wait_for_selector(
                     'textarea[placeholder="Say something..."]', 
                     state="visible", 
                     timeout=10000
                 )
-                logger.info(f"--- 第 {attempt + 1} 次验证尝试成功！---")
+                logger.info(f"--- Verification attempt {attempt + 1} succeeded! ---")
                 return
 
             except Exception as e:
-                logger.critical(f"--- 第 {attempt + 1} 次验证尝试失败！---")
+                logger.critical(f"--- Verification attempt {attempt + 1} failed! ---")
                 if attempt == max_retries - 1:
-                    logger.critical("所有验证尝试均已失败，程序将退出。")
+                    logger.critical("All verification attempts failed. Exiting.")
                     raise e
                 else:
-                    logger.info("将在5秒后进行下一次尝试...")
+                    logger.info("Retrying in 5 seconds...")
                     await asyncio.sleep(5)
 
     async def get_page(self) -> Page:
         await self._lock.acquire()
         try:
-            if self.page.is_closed(): raise Error("共享页面已关闭。")
+            if self.page.is_closed(): raise Error("The shared page is closed.")
             await self.page.evaluate("1")
         except Exception as e:
             self._lock.release()
-            raise Error(f"获取共享页面时发现其已失效: {e}")
+            raise Error(f"Shared page unavailable: {e}")
         return self.page
 
     def release_page(self, page: Page):
@@ -919,10 +919,10 @@ class BrowserManager:
     async def shutdown(self):
         if self.context: await self.context.close()
         if self.playwright: await self.playwright.stop()
-        logger.info("浏览器管理器已关闭。")
+        logger.info("Browser manager stopped.")
 
 
---- 文件路径: app\utils\sse_utils.py ---
+--- File path: app\utils\sse_utils.py ---
 
 import json
 import time
@@ -931,7 +931,7 @@ from typing import Dict, Any, Optional
 DONE_CHUNK = b"data: [DONE]\n\n"
 
 def create_sse_data(data: Dict[str, Any]) -> bytes:
-    """将字典编码为 SSE data 行，确保非 ASCII 字符正确处理。"""
+    """Encode a dictionary as an SSE data line, preserving non-ASCII characters."""
     return f"data: {json.dumps(data, ensure_ascii=False)}\n\n".encode('utf-8')
 
 def create_chat_completion_chunk(
@@ -940,7 +940,7 @@ def create_chat_completion_chunk(
     content: str,
     finish_reason: Optional[str] = None
 ) -> Dict[str, Any]:
-    """为增量流（delta）创建标准的 OpenAI 格式数据块。"""
+    """Create a streaming chunk (delta) in standard OpenAI format."""
     return {
         "id": request_id,
         "object": "chat.completion.chunk",
