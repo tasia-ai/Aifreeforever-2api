@@ -1,478 +1,165 @@
-# Aifreeforever-2api (v3.0 - 普罗米修斯版) 🚀
+# Aifreeforever-2api v3.0 · Prometheus Edition
 
-<div align="center">
+A Python proxy that accepts OpenAI-style chat requests and sends the conversation to `chat.aifreeforever.com` through a persistent browser session.
 
-![GitHub Repo stars](https://img.shields.io/github/stars/lzA6/Aifreeforever-2api?style=social)
-![GitHub forks](https://img.shields.io/github/forks/lzA6/Aifreeforever-2api?style=social)
-![GitHub issues](https://img.shields.io/github/issues/lzA6/Aifreeforever-2api)
-![GitHub license](https://img.shields.io/github/license/lzA6/Aifreeforever-2api)
+> **Unsafe for public deployment with the supplied settings.** The checked-in key disables authentication. Docker publishes an HTTP port on all interfaces. Browser certificate checks and sandboxing are disabled. Keep confidential data out of this proxy, even when running locally.
 
-**一个将 `chat.aifreeforever.com` 转换为兼容 OpenAI 格式 API 的高性能代理**
+[Setup](#local-evaluation) · [API](#api) · [Development](#development) · [Upstream project](https://github.com/lzA6/Aifreeforever-2api)
 
-**🔥 点燃 AI 的火种，将免费之光带给每一位开发者！🔥**
+## Why Prometheus?
 
-</div>
+“I saw the light, followed it, and became it.” The original authors chose Prometheus, the bringer of fire, to express their hope that AI tools could be as widely available as sunlight. They wanted individual developers and small teams to have a low-cost way to experiment with conversational models, share their work openly and build on one another’s ideas.
 
----
+## Security and privacy review
 
-> "我看见了光，我追寻着光，我成为了光。" —— 这不仅仅是一个项目，这是一种信念。我们相信，AI 的力量应该像阳光一样普照大地，而非被高墙所束缚。`Aifreeforever-2api` 就是我们为了打破壁垒、传递火种而创造的"普罗米修斯"。它是一位数字世界的盗火者，将免费的 AI 对话能力以最标准、最优雅的方式赠予人间。
+| Finding | What to do before deployment |
+| --- | --- |
+| [Authentication](main.py#L57-L64) is skipped when the key is missing, empty or `1`. Both environment files supply `1`. | Require a strong unique key and reject startup when it is missing or a placeholder. |
+| [Compose](docker-compose.yml) publishes port 8088 by default. [Nginx](nginx.conf) has no TLS or rate limits. | Bind to loopback, restrict access and configure HTTPS and request limits before allowing remote clients. |
+| [Chrome](app/services/browser_manager.py#L166-L180) runs with sandbox flags disabled and accepts invalid HTTPS certificates. | Restore certificate checks and browser sandboxing. Use an isolated environment with no access to sensitive services. |
+| The [provider](app/providers/aifreeforever_provider.py) sends message contents and roles to a third party. All requests share a page and a profile stored in `browser_data/`. | Use synthetic inputs only. Isolate profiles by user and protect stored cookies. |
+| The browser logs challenge tokens. The provider can log malformed stream data and return exception details. | Redact logs, restrict their retention and send generic errors to clients. |
+| The [Dockerfile](Dockerfile) copies the build context. The live repository tracks `.env` and lacks a Docker ignore file. Several dependencies are unpinned. | Keep secrets and browser data out of Git and image builds. Supply secrets at runtime. Review, update and lock dependencies. |
 
-## ✨ 项目核心价值与哲学
+The browser uses stealth settings and monitors website security challenges. Check the upstream service’s terms and permissions before use. This source review does not establish what the remote service retains or verify the safety of third-party packages and images.
 
-在这个 AI 技术日新月异的时代，我们常常惊叹于其强大的能力，却也可能因其高昂的门槛而望而却步。`Aifreeforever-2api` 的诞生源于一个简单而纯粹的愿景：**让每一位开发者，无论背景、无论资源，都能无缝、低成本地接入和使用高质量的 AI 对话模型。**
+## Local evaluation
 
-我们做的不仅仅是技术转换，更是在倡导一种精神：
+The original guide recommends Docker with Compose, at least 2 GB of free RAM and a stable connection. The image installs Google Chrome from an amd64 repository. Use a disposable, isolated test environment. These steps reduce exposure but leave the browser risks above unresolved.
 
-- **开源与共享 (Open Source & Sharing) 🌐**：代码是我们的语言，开源是我们的宣言。我们分享的不仅是工具，更是一种协作与共创的文化。
-- **赋能与平等 (Empowerment & Equality) ⚖️**：我们相信，伟大的创新往往源于最微小的火花。通过降低技术门槛，我们希望赋能更多的个人开发者和小型团队，让他们也能在 AI 的浪潮中与巨头们同台竞技。
-- **探索与超越 (Exploration & Transcendence) 🌌**：这个项目是一个起点，而非终点。它是一个邀请，邀请你一起思考如何用技术去创造一个更开放、更智能、更美好的未来。当你运行这个项目时，你不仅是在启动一个服务，更是在参与一场关于技术民主化的伟大社会实验。
+1. Clone the repository and prepare a local configuration. The following commands replace the sample configuration in a fresh clone.
 
----
-
-## 🚀 快速开始
-
-### 前置要求
-
-- Docker 和 Docker Compose
-- 至少 2GB 可用内存
-- 稳定的网络连接
-
-### 一键部署教程
-
-**忘记繁琐的配置吧！我们为你准备了"一键升空"的 Docker 部署方案。**
-
-1. **克隆仓库**
    ```bash
-   git clone https://github.com/lzA6/Aifreeforever-2api.git
+   git clone https://github.com/tasia-ai/Aifreeforever-2api.git
    cd Aifreeforever-2api
-   ```
-
-2. **配置环境变量**
-   ```bash
+   umask 077
+   printf '%s\n' '.env' 'browser_data/' '.git/' > .dockerignore
+   printf '%s\n' '.env' 'browser_data/' >> .gitignore
+   git rm --cached .env
    cp .env.example .env
-   ```
-   编辑 `.env` 文件：
-   ```env
-   # [必改] API 主密钥，保护你的 API 不被滥用
-   API_MASTER_KEY=your-super-secure-key-here
-   
-   # [可选] 服务端口
-   NGINX_PORT=8088
-   
-   # [可选] 浏览器实例数（未来扩展用）
-   BROWSER_INSTANCES=5
+   chmod 600 .env
    ```
 
-3. **启动服务**
+2. Generate a random key with `openssl rand -hex 32`. Replace the value of `API_MASTER_KEY` in `.env` with that key. Keep it private. Set `NGINX_PORT` if you need a port other than 8088. The current implementation ignores `BROWSER_INSTANCES`.
+
+3. In `docker-compose.yml`, replace the published port entry with the following mapping.
+
+   ```yaml
+   ports:
+     - "127.0.0.1:${NGINX_PORT:-8088}:80"
+   ```
+
+4. Start the containers and check the root endpoint.
+
    ```bash
-   docker-compose up -d
+   docker compose up -d --build
+   curl http://127.0.0.1:8088/
    ```
 
-4. **验证部署**
-   ```bash
-   curl http://localhost:8088/health
-   ```
+The root endpoint reports application status. It does not test a live chat. There is no dedicated `/health` route.
 
-5. **使用 API**
-   将你的客户端配置为：
-   - API Base URL: `http://your-server-ip:8088`
-   - API Key: 你在 `.env` 中设置的 `API_MASTER_KEY`
+## API
 
----
+Set the client base URL to `http://127.0.0.1:8088/v1`. Use the same key as in your local configuration. With authentication enabled, both versioned routes expect an `Authorization: Bearer <key>` header.
 
-## 🏗️ 系统架构
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | `/` | Public status message |
+| GET | `/v1/models` | Model list, cached for up to an hour with a static fallback |
+| POST | `/v1/chat/completions` | Server-sent events (SSE), even if the request omits `stream` |
 
-```mermaid
-graph TB
-    Client[客户端] --> Nginx[Nginx 反向代理]
-    Nginx --> FastAPI[FastAPI 应用]
-    
-    subgraph "浏览器管理集群"
-        BM1[BrowserManager 1]
-        BM2[BrowserManager 2]
-        BM3[BrowserManager ...]
-    end
-    
-    FastAPI --> BM1
-    FastAPI --> BM2
-    FastAPI --> BM3
-    
-    BM1 --> Site1[aifreeforever.com]
-    BM2 --> Site2[aifreeforever.com]
-    BM3 --> Site3[aifreeforever.com]
-    
-    subgraph "数据流转换"
-        OpenAI[OpenAI 格式请求] --> Translator[格式转换器]
-        Translator --> SiteFormat[网站原生格式]
-        SiteFormat --> Response[流式响应]
-        Response --> OpenAIFormat[OpenAI 格式响应]
-    end
+For a local test in Bash, enter your API key when prompted.
+
+```bash
+read -rs -p 'Local API key: ' API_MASTER_KEY
+echo
+curl -N http://127.0.0.1:8088/v1/chat/completions \
+  -H "Authorization: Bearer $API_MASTER_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"openai/gpt-5-nano","messages":[{"role":"user","content":"Hello!"}],"stream":true}'
+unset API_MASTER_KEY
 ```
 
-## 🔧 工作原理
+Example event and end marker
 
-### 核心原理：浏览器自动化 + 协议转换
+```text
+data: {"id":"chatcmpl-123","object":"chat.completion.chunk","created":1677652288,"model":"openai/gpt-5-nano","choices":[{"index":0,"delta":{"content":"Hello!"},"finish_reason":null,"logprobs":null}]}
 
-我们通过高度伪装的浏览器实例模拟真实用户行为，将 OpenAI API 格式的请求转换为目标网站能够理解的格式，并将响应实时转换回 OpenAI 标准格式。
+data: [DONE]
+```
 
-### 详细工作流程
+## How it works
 
 ```mermaid
 sequenceDiagram
     participant C as Client
+    participant N as Nginx
     participant F as FastAPI
-    participant BM as BrowserManager
-    participant P as Playwright
-    participant S as Site
-    
-    C->>F: OpenAI 格式请求
-    F->>BM: 获取浏览器页面
-    BM->>P: 创建/复用浏览器实例
-    P->>S: 模拟用户访问
-    S->>P: 返回页面内容
-    BM->>F: 页面就绪
-    F->>BM: 执行转换后的请求
-    BM->>P: 在页面中执行 JS
-    P->>S: 发送对话请求
-    S->>P: 流式返回响应
-    P->>BM: 实时数据回调
-    BM->>F: 转换数据格式
-    F->>C: OpenAI 格式流式响应
+    participant B as Playwright
+    participant S as Chat site
+    C->>N: Chat request
+    N->>F: Forward request
+    F->>B: Acquire shared page and map messages
+    B->>S: Send conversation
+    S-->>B: Stream events
+    B-->>F: Deliver text changes
+    F-->>N: Format SSE chunks
+    N-->>C: Stream chunks and end marker
 ```
 
-### 关键技术突破
+FastAPI and Uvicorn serve requests. Pydantic Settings and python-dotenv load configuration. Playwright controls Chrome or falls back to Chromium. The provider uses JavaScript callbacks and an asynchronous Python queue to forward text as it arrives. Nginx disables proxy buffering. One lock serializes access to the shared page.
 
-1. **智能反检测系统**
-   - 使用 `playwright-stealth` 插件消除自动化痕迹
-   - 模拟真人行为模式绕过安全检测
-   - 动态 User-Agent 和指纹伪装
+### Performance
 
-2. **实时流式传输**
-   - 基于 SSE (Server-Sent Events) 的实时数据流
-   - JavaScript-Python 双向通信通道
-   - 低延迟的消息传递机制
+The upstream README reported under 3 seconds to first response, under 100 ms between tokens, five or more concurrent sessions, over 95% uptime and about 500 MB per browser. These figures are unverified. A shared page limits concurrency. The original optimization plans included browser pooling, session reuse, caching, compression, resource cleanup, retries and health checks.
 
-3. **会话持久化**
-   - 浏览器上下文持久化存储
-   - 自动会话恢复机制
-   - 智能验证状态维护
+## Development
 
----
+Use a virtual environment and a writable, isolated `/app/browser_data` directory. Configure the key before starting the server.
 
-## 🛠️ 技术栈
-
-| 组件 | 版本 | 用途 | 关键特性 |
-|------|------|------|----------|
-| **FastAPI** | 0.104+ | API 服务框架 | 异步支持、自动文档、高性能 |
-| **Playwright** | 1.40+ | 浏览器自动化 | 多浏览器支持、网络拦截 |
-| **Docker** | 20.10+ | 容器化部署 | 环境隔离、快速部署 |
-| **Nginx** | 1.18+ | 反向代理 | 负载均衡、静态文件服务 |
-| **Python** | 3.8+ | 后端语言 | 异步编程、丰富生态 |
-
-### 核心依赖说明
-
-```python
-# 主要依赖组件
-dependencies = {
-    "fastapi": "高性能 Web 框架",
-    "uvicorn": "ASGI 服务器", 
-    "playwright": "浏览器自动化",
-    "playwright-stealth": "反检测插件",
-    "pydantic": "数据验证",
-    "python-dotenv": "环境配置",
-    "httpx": "异步 HTTP 客户端"
-}
-```
-
----
-
-## 📊 性能特性
-
-### 基准测试结果
-
-| 指标 | 数值 | 说明 |
-|------|------|------|
-| 响应时间 | < 3s | 首次对话延迟 |
-| 流式延迟 | < 100ms | 令牌生成间隔 |
-| 并发支持 | 5+ 会话 | 同时处理的请求数 |
-| 可用性 | > 95% | 服务正常运行时间 |
-| 内存占用 | ~500MB | 单个浏览器实例 |
-
-### 优化策略
-
-1. **连接池管理**
-   - 浏览器实例复用
-   - 会话持久化
-   - 智能资源回收
-
-2. **缓存策略**
-   - 验证状态缓存
-   - 静态资源缓存
-   - 响应数据压缩
-
-3. **错误恢复**
-   - 自动重试机制
-   - 优雅降级
-   - 健康检查
-
----
-
-## 🔐 安全特性
-
-### 认证与授权
-```yaml
-security:
-  api_key:
-    type: Bearer
-    location: Header
-    name: Authorization
-  rate_limit:
-    requests: 100
-    per_minute: 60
-```
-
-### 防护措施
-- API 密钥认证
-- 请求频率限制
-- 输入验证和清理
-- 浏览器沙箱隔离
-- 安全的进程间通信
-
----
-
-## 🗂️ 项目结构
-
-```
-aifreeforever-2api/
-├── .dockerignore
-├── .env.example
-├── docker-compose.yml
-├── Dockerfile
-├── nginx.conf
-├── requirements.txt
-├── main.py
-└── app/
-    ├── __init__.py
-    ├── core/
-    │   ├── __init__.py
-    │   └── config.py           # 配置管理
-    ├── providers/
-    │   ├── __init__.py
-    │   ├── base_provider.py    # 提供者基类
-    │   └── aifreeforever_provider.py  # 具体实现
-    ├── services/
-    │   └── browser_manager.py  # 浏览器管理
-    └── utils/
-        └── sse_utils.py        # SSE 工具函数
-```
-
-### 核心模块说明
-
-1. **配置模块** (`app/core/config.py`)
-   - 环境变量管理
-   - 应用配置验证
-   - 默认值设置
-
-2. **提供者模块** (`app/providers/`)
-   - 协议转换逻辑
-   - 请求/响应映射
-   - 错误处理
-
-3. **服务模块** (`app/services/`)
-   - 浏览器生命周期管理
-   - 会话状态维护
-   - 资源清理
-
----
-
-## 🚀 API 文档
-
-### 认证方式
-```http
-Authorization: Bearer your-api-master-key
-```
-
-### 对话接口
-```http
-POST /chat/completions
-Content-Type: application/json
-
-{
-  "model": "gpt-3.5-turbo",
-  "messages": [
-    {"role": "user", "content": "Hello!"}
-  ],
-  "stream": true
-}
-```
-
-### 健康检查
-```http
-GET /health
-```
-
-### 响应示例
-```json
-{
-  "id": "chatcmpl-123",
-  "object": "chat.completion.chunk",
-  "created": 1677652288,
-  "model": "gpt-3.5-turbo",
-  "choices": [
-    {
-      "index": 0,
-      "delta": {
-        "content": "Hello!"
-      },
-      "finish_reason": null
-    }
-  ]
-}
-```
-
----
-
-## 🔄 开发指南
-
-### 本地开发环境搭建
-
-1. **安装依赖**
-   ```bash
-   pip install -r requirements.txt
-   playwright install chromium
-   ```
-
-2. **环境配置**
-   ```bash
-   cp .env.example .env
-   # 编辑 .env 文件设置你的配置
-   ```
-
-3. **启动开发服务器**
-   ```bash
-   uvicorn main:app --reload --host 0.0.0.0 --port 8000
-   ```
-
-### 添加新的提供者
-
-1. 继承 `BaseProvider` 类
-2. 实现必要的抽象方法
-3. 在工厂中注册新的提供者
-
-```python
-from app.providers.base_provider import BaseProvider
-
-class NewProvider(BaseProvider):
-    async def create_completion(self, request):
-        # 实现你的逻辑
-        pass
-```
-
----
-
-## 🐛 故障排除
-
-### 常见问题
-
-1. **浏览器启动失败**
-   - 检查 Docker 资源限制
-   - 验证 Playwright 安装
-   - 查看系统内存使用
-
-2. **验证失败**
-   - 检查网络连接
-   - 验证目标网站可访问性
-   - 查看详细错误日志
-
-3. **流式响应中断**
-   - 检查客户端超时设置
-   - 验证网络稳定性
-   - 查看服务端资源使用
-
-### 日志调试
 ```bash
-# 查看服务日志
-docker-compose logs -f
-
-# 调试模式启动
-DEBUG=true docker-compose up
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
 
----
+| File | Responsibility |
+| --- | --- |
+| [main.py](main.py) | Application startup, authentication and routes |
+| [config.py](app/core/config.py) | Settings, defaults and fallback model names |
+| [base_provider.py](app/providers/base_provider.py) | Abstract provider interface |
+| [aifreeforever_provider.py](app/providers/aifreeforever_provider.py) | Request mapping, streaming and model discovery |
+| [browser_manager.py](app/services/browser_manager.py) | Browser startup, persistent session, locking and shutdown |
+| [sse_utils.py](app/utils/sse_utils.py) | UTF-8 event encoding and completion chunks |
+| [Project-source.txt](Project-source.txt) | Translated historical source snapshot. Its sample settings and file list may differ from the live files. |
 
-## 📈 路线图
+To add a provider, extend `BaseProvider`, implement `chat_completion` and `get_models`, then connect it in the application lifespan handler. Check the call signature in `main.py` because the abstract class specifies an extra request parameter.
 
-### v3.0 (当前版本) ✅
-- [x] 基础浏览器自动化框架
-- [x] OpenAI API 格式兼容
-- [x] 流式响应支持
-- [x] Docker 化部署
+### Troubleshooting
 
-### v3.1 (开发中) 🔄
-- [ ] 多浏览器实例支持
-- [ ] 会话隔离机制
-- [ ] 性能监控仪表板
-- [ ] 高级配置选项
+- **Browser startup fails** — Check available memory, browser installation and write access to the profile directory.
+- **Session verification fails** — Check connectivity and whether the website permits automated access.
+- **Streaming stalls** — Inspect client timeouts and server load. A stalled queue can hold the shared page lock. Repeated requests may also encounter duplicate browser callback registrations.
+- **Diagnostics** — Use `docker compose logs -f` locally. Redact sensitive values before sharing any output.
 
-### v3.2 (规划中) 📅
-- [ ] 集群模式支持
-- [ ] 自动故障转移
-- [ ] 插件系统
-- [ ] 更多提供者支持
+### Upstream roadmap
 
----
+- **3.0** includes browser automation, OpenAI-style streaming and Docker deployment.
+- **3.1** proposed multiple browser instances, isolated sessions, monitoring and advanced configuration.
+- **3.2** proposed clustering, automatic failover, plugins and additional providers.
 
-## 🤝 贡献指南
+### Contributing
 
-我们欢迎各种形式的贡献！
+Fork the project, create a feature branch, commit and push your changes, then open a pull request. Follow PEP 8, format with Black, add type hints and test your changes.
 
-### 开发流程
-1. Fork 本项目
-2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 创建 Pull Request
+## License and acknowledgments
 
-### 代码规范
-- 使用 Black 进行代码格式化
-- 遵循 PEP 8 规范
-- 添加适当的类型注解
-- 编写单元测试
+See the [Apache 2.0 license](LICENSE). The upstream README also asks users to observe the website’s terms, restrict use to learning and research, and avoid commercial use and abuse.
 
----
+Thanks to the Playwright and FastAPI teams and everyone who contributed code, tests and feedback. If this project helped you, consider giving it a star.
 
-## 📄 许可证
+“We stand on the shoulders of giants to see farther and to let those who follow stand on ours.”
 
-本项目采用 **Apache 2.0** 许可证 - 查看 [LICENSE](LICENSE) 文件了解详情。
-
-### 使用条款
-- 请遵守目标网站的服务条款
-- 仅用于学习和研究目的
-- 禁止商业用途和滥用
-
----
-
-## 🙏 致谢
-
-感谢所有为这个项目做出贡献的开发者们！
-
-特别感谢：
-- **Playwright** 团队提供的强大浏览器自动化工具
-- **FastAPI** 团队构建的优秀 Web 框架
-- 所有测试和反馈的社区成员
-
----
-
-<div align="center">
-
-## 🌟 支持这个项目
-
-如果你觉得这个项目对你有帮助，请考虑给它一个 ⭐️
-
-**我们站在巨人的肩膀上，是为了看得更远，也是为了让后来者能站上我们的肩膀。**
-
-[项目地址](https://github.com/lzA6/Aifreeforever-2api) | [问题反馈](https://github.com/lzA6/Aifreeforever-2api/issues) | [讨论区](https://github.com/lzA6/Aifreeforever-2api/discussions)
-
-</div>
-
----
+[Repository](https://github.com/tasia-ai/Aifreeforever-2api) · [Issues](https://github.com/tasia-ai/Aifreeforever-2api/issues) · [Upstream discussions](https://github.com/lzA6/Aifreeforever-2api/discussions)

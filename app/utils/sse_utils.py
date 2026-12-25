@@ -5,7 +5,7 @@ from typing import Dict, Any, Optional
 DONE_CHUNK = b"data: [DONE]\n\n"
 
 def create_sse_data(data: Dict[str, Any]) -> bytes:
-    """将字典编码为 SSE data 行，确保非 ASCII 字符正确处理。"""
+    """Encode a dictionary as an SSE data line, preserving non-ASCII characters."""
     return f"data: {json.dumps(data, ensure_ascii=False)}\n\n".encode('utf-8')
 
 def create_chat_completion_chunk(
@@ -14,7 +14,7 @@ def create_chat_completion_chunk(
     content: str,
     finish_reason: Optional[str] = None
 ) -> Dict[str, Any]:
-    """为增量流（delta）创建标准的 OpenAI 格式数据块。"""
+    """Create a streaming chunk (delta) in standard OpenAI format."""
     return {
         "id": request_id,
         "object": "chat.completion.chunk",

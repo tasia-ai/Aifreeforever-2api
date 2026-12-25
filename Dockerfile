@@ -1,11 +1,11 @@
-# 使用官方的 Playwright Python 镜像
+# Use the official Playwright Python image
 FROM mcr.microsoft.com/playwright/python:v1.44.0-jammy
 
-# 设置工作目录
+# Set the working directory
 WORKDIR /app
 
-# ==================== 终极武器：安装 Google Chrome ====================
-# 安装必要的依赖，并添加 Google 的官方 GPG 密钥
+# ==================== Install Google Chrome ====================
+# Install prerequisites and import Google’s official GPG key
 RUN apt-get update && apt-get install -y \
     wget \
     gnupg \
@@ -13,29 +13,29 @@ RUN apt-get update && apt-get install -y \
     && wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/google-chrome-keyring.gpg \
     && echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome-keyring.gpg] http://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list
 
-# 更新 apt 列表并安装稳定版的 Google Chrome
+# Refresh the apt package list and install stable Google Chrome
 RUN apt-get update && apt-get install -y \
     google-chrome-stable \
     --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 # =====================================================================
 
-# 创建并设置持久化数据目录的权限
+# Create the persistent data directory and set permissions
 RUN mkdir -p /app/browser_data && chown -R pwuser:pwuser /app/browser_data
 
-# 复制依赖文件并安装
+# Copy and install dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
-# 复制所有项目文件到工作目录
+# Copy project files to the working directory
 COPY . .
 
-# 切换到非 root 用户
+# Switch to a non-root user
 USER pwuser
 
-# 暴露端口
+# Expose the application port
 EXPOSE 8000
 
-# 启动应用
+# Start the application
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
